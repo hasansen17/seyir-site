@@ -260,6 +260,35 @@ for (const o of sayfaliOyuncu.values()) {
   oyuncuSayisi++;
 }
 
+let yakinda = [];
+try {
+  const y = await fetch(KATALOG.replace('liste.json', 'yakinda.json'));
+  if (y.ok) yakinda = ((await y.json()).diziler || []).filter((d) => d?.id && d.ad && d.ilk && !diziBul.has(d.id) && d.ilk >= bugunTr);
+} catch {}
+for (const y of yakinda) {
+  const trAdres = `${KOK}/dizi/${y.id}/`;
+  const enAdres = `${KOK}/en/dizi/${y.id}/`;
+  const yer = y.kanal || y.platform || '';
+  const gun = GUNLER[new Date(`${y.ilk}T00:00:00Z`).getUTCDay()];
+  const gorsel = y.afis ? `${taban}w780${y.afis}` : null;
+  for (const dil of ['tr', 'en']) {
+    const en_ = dil === 'en';
+    const adres = en_ ? enAdres : trAdres;
+    const [g, a] = [Number(y.ilk.slice(8, 10)), Number(y.ilk.slice(5, 7))];
+    const tarih = en_ ? `${GUN_EN[gun]}, ${AY.en[a - 1]} ${g}` : `${g} ${AY.tr[a - 1]} ${gun}`;
+    const sezon = y.tur === 'sezon' && y.sezon ? y.sezon : null;
+    const baslik = en_
+      ? `${y.ad}${sezon ? ` season ${sezon}` : ''}: Turkish drama release date and channel · Seyir`
+      : `${y.ad} ${sezon ? `${sezon}. sezon` : 'dizisi'} ne zaman başlıyor, hangi kanalda? · Seyir`;
+    const E = en_ ? { bas: 'Premieres', yer: y.platform && !y.kanal ? 'Streaming' : 'Channel', tur: 'Type', yeni: 'New series', sez: `Season ${sezon}`, konu: 'Plot' } : { bas: 'Başlangıç', yer: y.platform && !y.kanal ? 'Platform' : 'Kanal', tur: 'Tür', yeni: 'Yeni dizi', sez: `${sezon}. sezon`, konu: 'Konusu' };
+    const ozet = en_ ? '' : y.ozet || '';
+    const aciklama = en_ ? `${y.ad} premieres ${tarih}${yer ? ` on ${yer}` : ''}.` : [`${E.bas}: ${tarih}${y.saat ? ` ${y.saat}` : ''}${yer ? ` · ${yer}` : ''}.`, ozet ? `${E.konu}: ${ozet}` : ''].filter(Boolean).join(' ');
+    const veri = { '@context': 'https://schema.org', '@type': 'TVSeries', name: y.ad, url: adres, inLanguage: 'tr', countryOfOrigin: { '@type': 'Country', name: 'TR' }, startDate: y.ilk, ...(gorsel ? { image: gorsel } : {}), ...(ozet ? { description: ozet } : {}) };
+    const govde = `<h1>${kacir(y.ad)}</h1><dl><dt>${E.bas}</dt><dd>${kacir(`${tarih}${y.saat ? ` ${y.saat}` : ''}`)}</dd>${yer ? `<dt>${E.yer}</dt><dd>${kacir(yer)}</dd>` : ''}<dt>${E.tur}</dt><dd>${sezon ? E.sez : E.yeni}</dd></dl>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}`;
+    yaz(`${onEk(dil)}/dizi/${y.id}/`, sayfa(en_ ? enSablon : sablon, { baslik, aciklama: aciklama.slice(0, 300), ogBaslik: `${y.ad} · Seyir`, ogTur: 'video.tv_show', adres, trAdres, enAdres, gorsel, en: en_, ekKafa: json(veri), govde }));
+  }
+}
+
 const yayinci = { '@type': 'Organization', name: 'Seyir', url: `${KOK}/`, logo: { '@type': 'ImageObject', url: `${KOK}/apple-touch-icon.png` } };
 let haberEn = 0;
 for (const h of haberler) {
@@ -342,6 +371,7 @@ writeFileSync(
     ...diziler.map((d) => satir(`/dizi/${d.id}/`, d.durum === 'devam' ? '0.8' : '0.5')),
     ...['/en/', '/en/diziler/', '/en/takvim/', '/en/gundem/', '/en/quiz/', '/en/hakkinda/', '/en/gizlilik', '/en/kosullar'].map((y) => satir(y, y === '/en/' ? '0.9' : '0.5')),
     ...diziler.map((d) => satir(`/en/dizi/${d.id}/`, d.durum === 'devam' ? '0.7' : '0.4')),
+    ...yakinda.flatMap((y) => [satir(`/dizi/${y.id}/`, '0.7'), satir(`/en/dizi/${y.id}/`, '0.5')]),
     ...[...sayfaliOyuncu.keys()].flatMap((id) => [satir(`/oyuncu/${id}/`, '0.6'), satir(`/en/oyuncu/${id}/`, '0.5')]),
     ...haberler.flatMap((h) => {
       const t = String(h.olay_tarihi || h.olusturma).slice(0, 10);
@@ -351,4 +381,4 @@ writeFileSync(
   ].join('\n')}\n</urlset>\n`,
 );
 writeFileSync(`${SITE}/robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${KOK}/sitemap.xml\n`);
-console.log(`Dizi sayfaları: ${n} × 2; oyuncu sayfaları: ${oyuncuSayisi} × 2 (kadroda ${oyuncular.size} oyuncu); haber sayfaları: ${haberler.length} Türkçe + ${haberEn} İngilizce`);
+console.log(`Dizi sayfaları: ${n} × 2; oyuncu sayfaları: ${oyuncuSayisi} × 2 (kadroda ${oyuncular.size} oyuncu); haber sayfaları: ${haberler.length} Türkçe + ${haberEn} İngilizce; yakında: ${yakinda.length} × 2`);
