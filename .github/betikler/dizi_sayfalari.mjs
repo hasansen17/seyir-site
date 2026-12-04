@@ -79,9 +79,17 @@ let n = 0;
 for (const d of diziler) {
   const nerede = [...(d.kanallar || []), ...(d.platformlar || [])].slice(0, 2).join(', ');
   const yil = (d.ilkYayin || '').slice(0, 4);
-  const ek = [nerede, yil].filter(Boolean).join(', ');
-  const baslik = `${d.ad}${ek ? ` (${ek})` : ''} · Seyir`;
-  const aciklama = `${d.ad}${nerede ? ` ${nerede}` : ''}${d.yayinGunu && d.durum === 'devam' ? ` · ${d.yayinGunu}` : ''}: yayın günü, bölümler, oyuncular, fragmanlar ve izleyici puanları. Seyir'de takip et.`;
+  const yillar = d.durum === 'devam' ? yil : [yil, (d.sonYayin || '').slice(0, 4)].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join('–');
+  const a = ayrintilar.get(d.id);
+  const saat = saatler.get(d.id);
+  const yayinda = d.durum === 'devam' && d.yayinGunu;
+  const oyuncular = (a?.kadro || []).slice(0, 3).map((o) => o.ad).join(', ');
+  const baslik = `${d.ad} ${yayinda ? 'oyuncuları, konusu ve fragmanı' : 'oyuncuları ve konusu'} · ${yayinda ? [nerede, d.yayinGunu].filter(Boolean).join(', ') : [nerede, yillar].filter(Boolean).join(', ')} · Seyir`.replace(' ·  · ', ' · ');
+  const aciklama = [
+    yayinda ? `${d.ad} hangi gün, hangi kanalda: ${d.yayinGunu}${saat ? ` ${saat}` : ''}${nerede ? `, ${nerede}` : ''}.` : `${d.ad}${nerede ? ` (${nerede}${yillar ? `, ${yillar}` : ''})` : ''}.`,
+    oyuncular ? `Oyuncuları: ${oyuncular}.` : '',
+    yayinda ? 'Konusu, bölümleri ve yeni bölüm fragmanı Seyir\'de.' : 'Konusu ve bölümleri Seyir\'de.',
+  ].filter(Boolean).join(' ');
   const adres = `${KOK}/dizi/${d.id}/`;
   let h = sablon.replace(/<title>[^<]*<\/title>/, `<title>${kacir(baslik)}</title>`);
   h = meta(h, 'description', aciklama);
@@ -94,7 +102,6 @@ for (const d of diziler) {
   const enAdres = `${KOK}/en/dizi/${d.id}/`;
   const diller = `    <link rel="alternate" hreflang="tr" href="${adres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${adres}" />\n`;
   h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}${GIZLE}  </head>`);
-  const a = ayrintilar.get(d.id);
   h = h.replace('<div id="root"></div>', icerik('tr', d, a, d.ad, a?.ozet));
   mkdirSync(`${SITE}/dizi/${d.id}`, { recursive: true });
   writeFileSync(`${SITE}/dizi/${d.id}/index.html`, h);
@@ -104,8 +111,12 @@ for (const d of diziler) {
   const [adEn, ozetEn] = en[d.id] || [];
   const ad = adEn || d.ad;
   const adTam = adEn && adEn !== d.ad ? `${adEn} (${d.ad})` : d.ad;
-  const baslikEn = `${adTam}${ek ? ` · ${ek}` : ''} · Turkish series · Seyir`;
-  const aciklamaEn = `${ad}${nerede ? ` on ${nerede}` : ''}${d.yayinGunu && d.durum === 'devam' ? ` · ${GUN_EN[d.yayinGunu] || d.yayinGunu}s` : ''}: ${ozetEn ? ozetEn.slice(0, 160).replace(/\s+\S*$/, '') + '… ' : ''}Episodes, cast, trailers and ratings on Seyir.`;
+  const baslikEn = `${adTam} Turkish drama: ${yayinda ? 'cast, plot and trailer' : 'cast and plot'} · Seyir`;
+  const aciklamaEn = [
+    yayinda ? `${ad} airs ${GUN_EN[d.yayinGunu] || d.yayinGunu}s${saat ? ` at ${saat} (UTC+3)` : ''}${nerede ? ` on ${nerede}` : ''}.` : `${ad}${nerede ? ` (${nerede}${yillar ? `, ${yillar}` : ''})` : ''}.`,
+    oyuncular ? `Cast: ${oyuncular}.` : '',
+    yayinda ? 'Plot, episodes and trailers on Seyir.' : 'Plot and episodes on Seyir.',
+  ].filter(Boolean).join(' ');
   let e = enSablon.replace(/<title>[^<]*<\/title>/, `<title>${kacir(baslikEn)}</title>`);
   e = meta(e, 'description', aciklamaEn);
   e = meta(e, 'og:type', 'video.tv_show', true);
