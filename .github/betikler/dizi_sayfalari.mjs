@@ -49,6 +49,29 @@ const ETIKET = {
 };
 const GIZLE = '    <style>.seyir-on{visibility:hidden}</style><noscript><style>.seyir-on{visibility:visible}</style></noscript>\n';
 const GOVDE = 'max-width:720px;margin:0 auto;padding:24px;color:#F5F0EE;font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;overflow:auto';
+function yapisal(dil, d, a, adres, ad, ozet) {
+  const kisi = (x) => ({ '@type': 'Person', name: x });
+  const veri = {
+    '@context': 'https://schema.org',
+    '@type': 'TVSeries',
+    name: ad,
+    ...(ad !== d.ad ? { alternateName: d.ad } : {}),
+    url: adres,
+    inLanguage: 'tr',
+    countryOfOrigin: { '@type': 'Country', name: 'TR' },
+    ...(d.afis ? { image: `${taban}w780${d.afis}` } : {}),
+    ...(ozet ? { description: ozet } : {}),
+    ...(dil === 'tr' && d.turler?.length ? { genre: d.turler.slice(0, 3) } : {}),
+    ...(d.ilkYayin ? { startDate: d.ilkYayin } : {}),
+    ...(d.durum !== 'devam' && d.sonYayin ? { endDate: d.sonYayin } : {}),
+    ...(a?.bolumSayisi ? { numberOfEpisodes: a.bolumSayisi } : {}),
+    ...(a?.kadro?.length ? { actor: a.kadro.slice(0, 15).map((o) => kisi(o.ad)) } : {}),
+    ...(a?.yonetmen ? { director: a.yonetmen.split(', ').map(kisi) } : {}),
+    ...(a?.senarist ? { creator: a.senarist.split(', ').map(kisi) } : {}),
+    ...(a?.yapim ? { productionCompany: String(a.yapim).split(', ').map((x) => ({ '@type': 'Organization', name: x })) } : {}),
+  };
+  return `    <script type="application/ld+json">${JSON.stringify(veri).replace(/</g, '\\u003c')}</script>\n`;
+}
 function icerik(dil, d, a, baslik, ozet) {
   const E = ETIKET[dil];
   const saat = saatler.get(d.id);
@@ -101,7 +124,7 @@ for (const d of diziler) {
   h = meta(h, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
   const enAdres = `${KOK}/en/dizi/${d.id}/`;
   const diller = `    <link rel="alternate" hreflang="tr" href="${adres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${adres}" />\n`;
-  h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}${GIZLE}  </head>`);
+  h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}${GIZLE}${yapisal('tr', d, a, adres, d.ad, a?.ozet)}  </head>`);
   h = h.replace('<div id="root"></div>', icerik('tr', d, a, d.ad, a?.ozet));
   mkdirSync(`${SITE}/dizi/${d.id}`, { recursive: true });
   writeFileSync(`${SITE}/dizi/${d.id}/index.html`, h);
@@ -126,7 +149,7 @@ for (const d of diziler) {
   e = meta(e, 'og:locale', 'en_US', true);
   if (d.afis) e = meta(e, 'og:image', `${taban}w780${d.afis}`, true);
   e = meta(e, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
-  e = e.replace('</head>', `    <link rel="canonical" href="${enAdres}" />\n${diller}${GIZLE}  </head>`);
+  e = e.replace('</head>', `    <link rel="canonical" href="${enAdres}" />\n${diller}${GIZLE}${yapisal('en', d, a, enAdres, ad, ozetEn)}  </head>`);
   e = e.replace('<div id="root"></div>', icerik('en', d, a, adTam, ozetEn));
   mkdirSync(`${SITE}/en/dizi/${d.id}`, { recursive: true });
   writeFileSync(`${SITE}/en/dizi/${d.id}/index.html`, e);
