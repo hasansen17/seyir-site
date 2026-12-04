@@ -47,6 +47,7 @@ const ETIKET = {
   tr: { kanal: 'Kanal', platform: 'Platform', gun: 'Yayın günü ve saati', durum: 'Durum', yayinda: 'Yayında', final: 'Final yaptı', tur: 'Tür', ilk: 'İlk yayın', bolum: 'Bölüm sayısı', yonetmen: 'Yönetmen', senarist: 'Senarist', oyuncular: 'Oyuncular', konu: 'Konusu', takip: "Seyir'de takip et" },
   en: { kanal: 'Channel', platform: 'Streaming', gun: 'Airs', durum: 'Status', yayinda: 'On air', final: 'Ended', tur: 'Genre', ilk: 'First aired', bolum: 'Episodes', yonetmen: 'Director', senarist: 'Writer', oyuncular: 'Cast', konu: 'Plot', takip: 'Follow it on Seyir' },
 };
+const GIZLE = '    <style>.seyir-on{visibility:hidden}</style><noscript><style>.seyir-on{visibility:visible}</style></noscript>\n';
 const GOVDE = 'max-width:720px;margin:0 auto;padding:24px;color:#F5F0EE;font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;overflow:auto';
 function icerik(dil, d, a, baslik, ozet) {
   const E = ETIKET[dil];
@@ -64,7 +65,7 @@ function icerik(dil, d, a, baslik, ozet) {
     [E.senarist, a?.senarist || ''],
   ].filter(([, v]) => v);
   const kadro = (a?.kadro || []).slice(0, 15);
-  return `<div id="root"><main style="${GOVDE}"><h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${kacir(o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p></main></div>`;
+  return `<div id="root"><main class="seyir-on" style="${GOVDE}"><h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${kacir(o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p></main></div>`;
 }
 
 function meta(html, ad, deger, ozellik = false) {
@@ -92,7 +93,7 @@ for (const d of diziler) {
   h = meta(h, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
   const enAdres = `${KOK}/en/dizi/${d.id}/`;
   const diller = `    <link rel="alternate" hreflang="tr" href="${adres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${adres}" />\n`;
-  h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}  </head>`);
+  h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}${GIZLE}  </head>`);
   const a = ayrintilar.get(d.id);
   h = h.replace('<div id="root"></div>', icerik('tr', d, a, d.ad, a?.ozet));
   mkdirSync(`${SITE}/dizi/${d.id}`, { recursive: true });
@@ -114,7 +115,7 @@ for (const d of diziler) {
   e = meta(e, 'og:locale', 'en_US', true);
   if (d.afis) e = meta(e, 'og:image', `${taban}w780${d.afis}`, true);
   e = meta(e, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
-  e = e.replace('</head>', `    <link rel="canonical" href="${enAdres}" />\n${diller}  </head>`);
+  e = e.replace('</head>', `    <link rel="canonical" href="${enAdres}" />\n${diller}${GIZLE}  </head>`);
   e = e.replace('<div id="root"></div>', icerik('en', d, a, adTam, ozetEn));
   mkdirSync(`${SITE}/en/dizi/${d.id}`, { recursive: true });
   writeFileSync(`${SITE}/en/dizi/${d.id}/index.html`, e);
