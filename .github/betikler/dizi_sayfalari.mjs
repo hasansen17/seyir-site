@@ -29,9 +29,16 @@ const enSablon = sablon.replace('<html lang="tr"', '<html lang="en"');
 const JS = `${SITE}/_expo/static/js/web`;
 const anahtar = readdirSync(JS).map((f) => readFileSync(`${JS}/${f}`, 'utf8').match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0]).find(Boolean);
 let saatler = new Map();
+let istisnalar = new Map();
+let takvimDisi = new Set();
 try {
   const t = await fetch(`${new URL(KATALOG).origin}/rest/v1/rpc/takvim_bilgisi`, { method: 'POST', headers: { apikey: anahtar, 'Content-Type': 'application/json' }, body: '{}' });
-  if (t.ok) saatler = new Map(((await t.json()).saatler || []).map((x) => [Number(x.diziId), String(x.saat).slice(0, 5)]));
+  if (t.ok) {
+    const v = await t.json();
+    saatler = new Map((v.saatler || []).map((x) => [Number(x.diziId), String(x.saat).slice(0, 5)]));
+    istisnalar = new Map((v.istisnalar || []).map((x) => [`${Number(x.diziId)}|${x.tarih}`, { tur: x.tur, saat: x.saat ? String(x.saat).slice(0, 5) : null }]));
+    takvimDisi = new Set((v.takvimDisi || []).map(Number));
+  }
 } catch {}
 const ayrintilar = new Map();
 const kuyruk = [...diziler];
@@ -49,6 +56,24 @@ const ETIKET = {
 };
 const GIZLE = '    <style>.seyir-on{visibility:hidden}</style><noscript><style>.seyir-on{visibility:visible}</style></noscript>\n';
 const GOVDE = 'max-width:720px;margin:0 auto;padding:24px;color:#F5F0EE;font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;overflow:auto';
+function sayfa(sablonHtml, { baslik, aciklama, ogBaslik, ogTur, adres, trAdres, enAdres, gorsel, en: ing, ekKafa = '', govde }) {
+  let h = sablonHtml.replace(/<title>[^<]*<\/title>/, `<title>${kacir(baslik)}</title>`);
+  h = meta(h, 'description', aciklama);
+  h = meta(h, 'og:type', ogTur, true);
+  h = meta(h, 'og:title', ogBaslik, true);
+  h = meta(h, 'og:description', aciklama, true);
+  h = meta(h, 'og:url', adres, true);
+  if (ing) h = meta(h, 'og:locale', 'en_US', true);
+  if (gorsel) h = meta(h, 'og:image', gorsel, true);
+  h = meta(h, 'twitter:card', gorsel ? 'summary_large_image' : 'summary');
+  const diller = `    <link rel="alternate" hreflang="tr" href="${trAdres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${trAdres}" />\n`;
+  h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}${GIZLE}${ekKafa}  </head>`);
+  return h.replace('<div id="root"></div>', `<div id="root"><main class="seyir-on" style="${GOVDE}">${govde}</main></div>`);
+}
+function yaz(yol, html) {
+  mkdirSync(`${SITE}${yol}`, { recursive: true });
+  writeFileSync(`${SITE}${yol}index.html`, html);
+}
 function yapisal(dil, d, a, adres, ad, ozet) {
   const kisi = (x) => ({ '@type': 'Person', name: x });
   const veri = {
@@ -88,7 +113,7 @@ function icerik(dil, d, a, baslik, ozet) {
     [E.senarist, a?.senarist || ''],
   ].filter(([, v]) => v);
   const kadro = (a?.kadro || []).slice(0, 15);
-  return `<div id="root"><main class="seyir-on" style="${GOVDE}"><h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${kacir(o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p></main></div>`;
+  return `<h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${kacir(o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p>`;
 }
 
 function meta(html, ad, deger, ozellik = false) {
@@ -114,23 +139,10 @@ for (const d of diziler) {
     yayinda ? 'Konusu, bölümleri ve yeni bölüm fragmanı Seyir\'de.' : 'Konusu ve bölümleri Seyir\'de.',
   ].filter(Boolean).join(' ');
   const adres = `${KOK}/dizi/${d.id}/`;
-  let h = sablon.replace(/<title>[^<]*<\/title>/, `<title>${kacir(baslik)}</title>`);
-  h = meta(h, 'description', aciklama);
-  h = meta(h, 'og:type', 'video.tv_show', true);
-  h = meta(h, 'og:title', `${d.ad} · Seyir`, true);
-  h = meta(h, 'og:description', aciklama, true);
-  h = meta(h, 'og:url', adres, true);
-  if (d.afis) h = meta(h, 'og:image', `${taban}w780${d.afis}`, true);
-  h = meta(h, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
   const enAdres = `${KOK}/en/dizi/${d.id}/`;
-  const diller = `    <link rel="alternate" hreflang="tr" href="${adres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${adres}" />\n`;
-  h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}${GIZLE}${yapisal('tr', d, a, adres, d.ad, a?.ozet)}  </head>`);
-  h = h.replace('<div id="root"></div>', icerik('tr', d, a, d.ad, a?.ozet));
-  mkdirSync(`${SITE}/dizi/${d.id}`, { recursive: true });
-  writeFileSync(`${SITE}/dizi/${d.id}/index.html`, h);
+  const gorsel = d.afis ? `${taban}w780${d.afis}` : null;
+  yaz(`/dizi/${d.id}/`, sayfa(sablon, { baslik, aciklama, ogBaslik: `${d.ad} · Seyir`, ogTur: 'video.tv_show', adres, trAdres: adres, enAdres, gorsel, ekKafa: yapisal('tr', d, a, adres, d.ad, a?.ozet), govde: icerik('tr', d, a, d.ad, a?.ozet) }));
   n++;
-
-  // İngilizce sayfa: /en/dizi/<id>
   const [adEn, ozetEn] = en[d.id] || [];
   const ad = adEn || d.ad;
   const adTam = adEn && adEn !== d.ad ? `${adEn} (${d.ad})` : d.ad;
@@ -140,20 +152,45 @@ for (const d of diziler) {
     oyuncular ? `Cast: ${oyuncular}.` : '',
     yayinda ? 'Plot, episodes and trailers on Seyir.' : 'Plot and episodes on Seyir.',
   ].filter(Boolean).join(' ');
-  let e = enSablon.replace(/<title>[^<]*<\/title>/, `<title>${kacir(baslikEn)}</title>`);
-  e = meta(e, 'description', aciklamaEn);
-  e = meta(e, 'og:type', 'video.tv_show', true);
-  e = meta(e, 'og:title', `${ad} · Seyir`, true);
-  e = meta(e, 'og:description', aciklamaEn, true);
-  e = meta(e, 'og:url', enAdres, true);
-  e = meta(e, 'og:locale', 'en_US', true);
-  if (d.afis) e = meta(e, 'og:image', `${taban}w780${d.afis}`, true);
-  e = meta(e, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
-  e = e.replace('</head>', `    <link rel="canonical" href="${enAdres}" />\n${diller}${GIZLE}${yapisal('en', d, a, enAdres, ad, ozetEn)}  </head>`);
-  e = e.replace('<div id="root"></div>', icerik('en', d, a, adTam, ozetEn));
-  mkdirSync(`${SITE}/en/dizi/${d.id}`, { recursive: true });
-  writeFileSync(`${SITE}/en/dizi/${d.id}/index.html`, e);
+  yaz(`/en/dizi/${d.id}/`, sayfa(enSablon, { baslik: baslikEn, aciklama: aciklamaEn, ogBaslik: `${ad} · Seyir`, ogTur: 'video.tv_show', adres: enAdres, trAdres: adres, enAdres, gorsel, en: true, ekKafa: yapisal('en', d, a, enAdres, ad, ozetEn), govde: icerik('en', d, a, adTam, ozetEn) }));
 }
+
+const AY = { tr: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
+const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const trBugun = new Date(Date.now() + 3 * 3600000);
+const gunler = Array.from({ length: 7 }, (_, i) => {
+  const t = new Date(trBugun.getTime() + i * 86400000);
+  const tarih = t.toISOString().slice(0, 10);
+  const gun = GUNLER[t.getUTCDay()];
+  const liste = diziler
+    .filter((d) => d.durum === 'devam' && (d.kanallar || []).length && (d.yayinGunleri || [d.yayinGunu]).includes(gun) && !takvimDisi.has(d.id))
+    .map((d) => {
+      const ist = istisnalar.get(`${d.id}|${tarih}`);
+      return ist?.tur === 'yok' ? null : { d, saat: (ist?.tur === 'saat' && ist.saat) || saatler.get(d.id) || '' };
+    })
+    .filter(Boolean)
+    .sort((x, y) => (x.saat || '99').localeCompare(y.saat || '99') || x.d.ad.localeCompare(y.d.ad, 'tr'));
+  return { t, gun, liste };
+});
+const tarihYaz = (dil, g) => (dil === 'tr' ? `${g.t.getUTCDate()} ${AY.tr[g.t.getUTCMonth()]} ${g.gun}` : `${GUN_EN[g.gun]}, ${AY.en[g.t.getUTCMonth()]} ${g.t.getUTCDate()}`);
+const gunListesi = (dil, g) => `<ul>${g.liste.map(({ d, saat }) => `<li>${saat ? `${saat} · ` : ''}<a href="${dil === 'en' ? '/en' : ''}/dizi/${d.id}/" style="color:#F5F0EE">${kacir(dil === 'en' ? en[d.id]?.[0] || d.ad : d.ad)}</a> · ${kacir(d.kanallar.join(', '))}</li>`).join('')}</ul>`;
+const bu = gunler[0];
+const ilkUc = bu.liste.slice(0, 3).map(({ d }) => d.ad).join(', ');
+const ilkUcEn = bu.liste.slice(0, 3).map(({ d }) => en[d.id]?.[0] || d.ad).join(', ');
+const takvimTr = `${KOK}/takvim/`;
+const takvimEn = `${KOK}/en/takvim/`;
+yaz('/takvim/', sayfa(readFileSync(`${SITE}/takvim/index.html`, 'utf8'), {
+  baslik: `Bu akşam hangi diziler var? ${tarihYaz('tr', bu)} TV dizi yayın akışı · Seyir`,
+  aciklama: `Bu akşam TV'de hangi diziler var: ${bu.liste.length} dizi${ilkUc ? `, ${ilkUc}` : ''}. Saatleri, kanalları ve haftanın dizi yayın akışı Seyir'de.`,
+  ogBaslik: 'Bu akşam hangi diziler var? · Seyir', ogTur: 'website', adres: takvimTr, trAdres: takvimTr, enAdres: takvimEn,
+  govde: `<h1>Bu akşam hangi diziler var? ${tarihYaz('tr', bu)}</h1>${gunListesi('tr', bu)}<h2>Haftanın dizi yayın akışı</h2>${gunler.slice(1).map((g) => `<h3>${tarihYaz('tr', g)}</h3>${gunListesi('tr', g)}`).join('')}<p>Saatler Türkiye saatidir.</p>`,
+}));
+yaz('/en/takvim/', sayfa(readFileSync(`${SITE}/en/takvim/index.html`, 'utf8'), {
+  baslik: `Turkish TV series tonight: ${tarihYaz('en', bu)} schedule · Seyir`,
+  aciklama: `Turkish dramas on TV tonight: ${bu.liste.length} series${ilkUcEn ? `, ${ilkUcEn}` : ''}. Times (UTC+3), channels and this week's schedule on Seyir.`,
+  ogBaslik: 'Turkish TV series tonight · Seyir', ogTur: 'website', adres: takvimEn, trAdres: takvimTr, enAdres: takvimEn, en: true,
+  govde: `<h1>Turkish TV series tonight: ${tarihYaz('en', bu)}</h1>${gunListesi('en', bu)}<h2>This week's schedule</h2>${gunler.slice(1).map((g) => `<h3>${tarihYaz('en', g)}</h3>${gunListesi('en', g)}`).join('')}<p>All times are Turkey time (UTC+3).</p>`,
+}));
 
 const sabit = ['/', '/diziler/', '/takvim/', '/gundem/', '/quiz/', '/hakkinda/', '/gizlilik', '/kosullar'];
 const bugun = new Date().toISOString().slice(0, 10);
