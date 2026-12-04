@@ -361,9 +361,53 @@ yaz('/en/takvim/', sayfa(readFileSync(`${SITE}/en/takvim/index.html`, 'utf8'), {
   govde: `<h1>Turkish TV series tonight: ${tarihYaz('en', bu)}</h1>${gunListesi('en', bu)}<h2>This week's schedule</h2>${gunler.slice(1).map((g) => `<h3>${tarihYaz('en', g)}</h3>${gunListesi('en', g)}`).join('')}<p>All times are Turkey time (UTC+3).</p>`,
 }));
 
+const yil = bugunTr.slice(0, 4);
+const kume = (dil) => (dil === 'en' ? enSablon : sablon);
+const diziLink = (dil, d) => `<a href="${onEk(dil)}/dizi/${d.id}/" style="${LINK}">${kacir(diziAdi(dil, d))}</a>`;
+const diziSatiri = (dil, d) => {
+  const ek = [(d.ilkYayin || '').slice(0, 4), [...(d.kanallar || []), ...(d.platformlar || [])].slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+  return `<li>${diziLink(dil, d)}${ek ? ` (${kacir(ek)})` : ''}</li>`;
+};
+const siraliAd = (dil) => (p, q) => diziAdi(dil, p).localeCompare(diziAdi(dil, q), dil);
+const yayindakiler = diziler.filter((d) => d.durum === 'devam');
+const bitenler = diziler.filter((d) => d.durum !== 'devam');
+const haberSatiri = (dil, h) => `<li><a href="${onEk(dil)}/haber/${h.id}/" style="${LINK}">${kacir(haberBasligi(dil, h))}</a> · ${gunYaz(dil, String(h.olay_tarihi || h.olusturma).slice(0, 10))}</li>`;
+const sonHaberler = (dil, adet) => haberler.filter((h) => haberBasligi(dil, h) && (dil === 'tr' || h.metin_en)).slice(0, adet);
+const yakindaSatiri = (dil, y) => `<li><a href="${onEk(dil)}/dizi/${y.id}/" style="${LINK}">${kacir(y.ad)}</a> · ${gunYaz(dil, y.ilk)}${y.kanal || y.platform ? ` · ${kacir(y.kanal || y.platform)}` : ''}</li>`;
+const MERKEZ = {
+  tr: {
+    ana: { baslik: 'Seyir — Türk dizileri: yayın takvimi, fragmanlar, puanlar', aciklama: 'Türk dizilerini takip et: bu akşam hangi dizi var, yeni fragmanlar, dizi haberleri, bölüm puanları ve quizler. Telefonda ve bilgisayarda aynı hesapla.', h1: 'Seyir — Türk dizileri', giris: 'Bu akşam hangi dizi var, yeni bölüm ne zaman, oyuncular kim: Türk dizilerini Seyir’de takip et.', aksam: 'Bu akşam', yayinda: 'Yayındaki diziler', yakinda: 'Yakında başlayacak diziler', haber: 'Son dizi haberleri', tum: 'Türk dizileri listesi', takvim: 'Yayın takvimi', gundem: 'Dizi haberleri' },
+    diziler: { baslik: `Türk dizileri listesi ${yil}: yayındaki ve biten tüm diziler · Seyir`, aciklama: `${diziler.length} Türk dizisi: yayındaki ${yayindakiler.length} dizi ve biten diziler, kanal ve yıl bilgisiyle. Her dizinin oyuncuları, konusu ve yayın günü Seyir'de.`, h1: `Türk dizileri listesi ${yil}`, biten: 'Biten diziler' },
+    gundem: { baslik: 'Dizi haberleri: son dakika Türk dizisi haberleri · Seyir', aciklama: 'Türk dizilerinden son dakika haberleri: yeni diziler, final kararları, oyuncu değişiklikleri ve reyting sonuçları.', h1: 'Dizi haberleri' },
+  },
+  en: {
+    ana: { baslik: 'Seyir — Turkish series: schedule, cast and news', aciklama: 'Follow Turkish dramas: what is on tonight, new trailers, news, episode ratings and quizzes. Same account on phone and computer.', h1: 'Seyir — Turkish series', giris: 'What is on tonight, when the next episode airs, who is in the cast: follow Turkish dramas on Seyir.', aksam: 'Tonight', yayinda: 'Turkish series on air', yakinda: 'Coming soon', haber: 'Latest news', tum: 'Turkish series list', takvim: 'TV schedule', gundem: 'Turkish series news' },
+    diziler: { baslik: `Turkish series list ${yil}: all Turkish dramas on air and ended · Seyir`, aciklama: `${diziler.length} Turkish series: ${yayindakiler.length} on air now and ended dramas, with channel and year. Cast, plot and air day for each on Seyir.`, h1: `Turkish series list ${yil}`, biten: 'Ended series' },
+    gundem: { baslik: 'Turkish series news · Seyir', aciklama: 'Latest Turkish drama news: new series, finales, cast changes and ratings.', h1: 'Turkish series news' },
+  },
+};
+for (const dil of ['tr', 'en']) {
+  const M = MERKEZ[dil];
+  const adresi = (yol) => `${KOK}${onEk(dil)}${yol}`;
+  const ikili = (yol) => ({ adres: adresi(yol), trAdres: `${KOK}${yol}`, enAdres: `${KOK}/en${yol}`, en: dil === 'en', ogTur: 'website' });
+  const menu = `<p><a href="${onEk(dil)}/diziler/" style="${LINK}">${M.ana.tum}</a> · <a href="${onEk(dil)}/takvim/" style="${LINK}">${M.ana.takvim}</a> · <a href="${onEk(dil)}/gundem/" style="${LINK}">${M.ana.gundem}</a></p>`;
+  const yakindaListe = yakinda.length ? `<h2>${M.ana.yakinda}</h2><ul>${[...yakinda].sort((p, q) => p.ilk.localeCompare(q.ilk)).map((y) => yakindaSatiri(dil, y)).join('')}</ul>` : '';
+  yaz(`${onEk(dil)}/`, sayfa(kume(dil), {
+    ...ikili('/'), baslik: M.ana.baslik, aciklama: M.ana.aciklama, ogBaslik: M.ana.baslik,
+    govde: `<h1>${M.ana.h1}</h1><p>${M.ana.giris}</p>${menu}<h2>${M.ana.aksam}</h2>${gunListesi(dil, bu)}${yakindaListe}<h2>${M.ana.yayinda}</h2><ul>${[...yayindakiler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul><h2>${M.ana.haber}</h2><ul>${sonHaberler(dil, 10).map((h) => haberSatiri(dil, h)).join('')}</ul><p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${ETIKET[dil].takip}</a></p>`,
+  }));
+  yaz(`${onEk(dil)}/diziler/`, sayfa(kume(dil), {
+    ...ikili('/diziler/'), baslik: M.diziler.baslik, aciklama: M.diziler.aciklama, ogBaslik: M.diziler.baslik,
+    govde: `<h1>${M.diziler.h1}</h1>${menu}<h2>${M.ana.yayinda}</h2><ul>${[...yayindakiler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul>${yakindaListe}<h2>${M.diziler.biten}</h2><ul>${[...bitenler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul>`,
+  }));
+  yaz(`${onEk(dil)}/gundem/`, sayfa(kume(dil), {
+    ...ikili('/gundem/'), baslik: M.gundem.baslik, aciklama: M.gundem.aciklama, ogBaslik: M.gundem.baslik,
+    govde: `<h1>${M.gundem.h1}</h1>${menu}<ul>${sonHaberler(dil, 150).map((h) => haberSatiri(dil, h)).join('')}</ul>`,
+  }));
+}
+
 const sabit = ['/', '/diziler/', '/takvim/', '/gundem/', '/quiz/', '/hakkinda/', '/gizlilik', '/kosullar'];
-const bugun = new Date().toISOString().slice(0, 10);
-const satir = (y, oncelik) => `  <url><loc>${KOK}${y}</loc><lastmod>${bugun}</lastmod><priority>${oncelik}</priority></url>`;
+const satir = (y, oncelik) => `  <url><loc>${KOK}${y}</loc><priority>${oncelik}</priority></url>`;
 writeFileSync(
   `${SITE}/sitemap.xml`,
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
