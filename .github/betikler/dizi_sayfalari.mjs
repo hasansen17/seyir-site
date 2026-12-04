@@ -41,7 +41,7 @@ for (const d of diziler) {
   const ek = [nerede, yil].filter(Boolean).join(', ');
   const baslik = `${d.ad}${ek ? ` (${ek})` : ''} · Seyir`;
   const aciklama = `${d.ad}${nerede ? ` ${nerede}` : ''}${d.yayinGunu && d.durum === 'devam' ? ` · ${d.yayinGunu}` : ''}: yayın günü, bölümler, oyuncular, fragmanlar ve izleyici puanları. Seyir'de takip et.`;
-  const adres = `${KOK}/dizi/${d.id}`;
+  const adres = `${KOK}/dizi/${d.id}/`;
   let h = sablon.replace(/<title>[^<]*<\/title>/, `<title>${kacir(baslik)}</title>`);
   h = meta(h, 'description', aciklama);
   h = meta(h, 'og:type', 'video.tv_show', true);
@@ -50,7 +50,7 @@ for (const d of diziler) {
   h = meta(h, 'og:url', adres, true);
   if (d.afis) h = meta(h, 'og:image', `${taban}w780${d.afis}`, true);
   h = meta(h, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
-  const enAdres = `${KOK}/en/dizi/${d.id}`;
+  const enAdres = `${KOK}/en/dizi/${d.id}/`;
   const diller = `    <link rel="alternate" hreflang="tr" href="${adres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${adres}" />\n`;
   h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}  </head>`);
   // JavaScript'siz okuyucular (arama motorları) için kısa içerik
@@ -80,17 +80,17 @@ for (const d of diziler) {
   writeFileSync(`${SITE}/en/dizi/${d.id}/index.html`, e);
 }
 
-const sabit = ['/', '/diziler', '/takvim', '/gundem', '/quiz', '/hakkinda', '/gizlilik', '/kosullar'];
+const sabit = ['/', '/diziler/', '/takvim/', '/gundem/', '/quiz/', '/hakkinda/', '/gizlilik', '/kosullar'];
 const bugun = new Date().toISOString().slice(0, 10);
 const satir = (y, oncelik) => `  <url><loc>${KOK}${y}</loc><lastmod>${bugun}</lastmod><priority>${oncelik}</priority></url>`;
 writeFileSync(
   `${SITE}/sitemap.xml`,
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
     ...sabit.map((y) => satir(y, y === '/' ? '1.0' : '0.6')),
-    ...diziler.map((d) => satir(`/dizi/${d.id}`, d.durum === 'devam' ? '0.8' : '0.5')),
-    ...['/en', '/en/diziler', '/en/takvim', '/en/gundem', '/en/quiz', '/en/hakkinda'].map((y) => satir(y, y === '/en' ? '0.9' : '0.5')),
-    ...diziler.map((d) => satir(`/en/dizi/${d.id}`, d.durum === 'devam' ? '0.7' : '0.4')),
+    ...diziler.map((d) => satir(`/dizi/${d.id}/`, d.durum === 'devam' ? '0.8' : '0.5')),
+    ...['/en/', '/en/diziler/', '/en/takvim/', '/en/gundem/', '/en/quiz/', '/en/hakkinda/', '/en/gizlilik', '/en/kosullar'].map((y) => satir(y, y === '/en/' ? '0.9' : '0.5')),
+    ...diziler.map((d) => satir(`/en/dizi/${d.id}/`, d.durum === 'devam' ? '0.7' : '0.4')),
   ].join('\n')}\n</urlset>\n`,
 );
 writeFileSync(`${SITE}/robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${KOK}/sitemap.xml\n`);
-console.log(`Dizi sayfaları: ${n} Türkçe + ${n} İngilizce; sitemap: ${sabit.length + 6 + 2 * n} adres`);
+console.log(`Dizi sayfaları: ${n} Türkçe + ${n} İngilizce; sitemap: ${sabit.length + 8 + 2 * n} adres`);
