@@ -2,7 +2,7 @@
 // Paylaşılan bağlantıda dizinin adı ve afişi görünür; Google dizileri adıyla bulur. Ayrıca sitemap.xml ve robots.txt.
 // Katalog yayın sırasında Supabase'ten okunur; üretilen sayfalar git'e yazılmaz (TMDB verisi depoda tutulmaz), yalnızca yayınlanır.
 // Kullanım: node .github/betikler/dizi_sayfalari.mjs _site
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 
 const SITE = process.argv[2] || '_site';
 const KOK = 'https://seyirdizi.app';
@@ -26,6 +26,46 @@ try {
 } catch {}
 const GUN_EN = { Pazartesi: 'Monday', Salı: 'Tuesday', Çarşamba: 'Wednesday', Perşembe: 'Thursday', Cuma: 'Friday', Cumartesi: 'Saturday', Pazar: 'Sunday' };
 const enSablon = sablon.replace('<html lang="tr"', '<html lang="en"');
+const JS = `${SITE}/_expo/static/js/web`;
+const anahtar = readdirSync(JS).map((f) => readFileSync(`${JS}/${f}`, 'utf8').match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0]).find(Boolean);
+let saatler = new Map();
+try {
+  const t = await fetch(`${new URL(KATALOG).origin}/rest/v1/rpc/takvim_bilgisi`, { method: 'POST', headers: { apikey: anahtar, 'Content-Type': 'application/json' }, body: '{}' });
+  if (t.ok) saatler = new Map(((await t.json()).saatler || []).map((x) => [Number(x.diziId), String(x.saat).slice(0, 5)]));
+} catch {}
+const ayrintilar = new Map();
+const kuyruk = [...diziler];
+await Promise.all(Array.from({ length: 24 }, async () => {
+  for (let d = kuyruk.shift(); d; d = kuyruk.shift()) {
+    try {
+      const a = await fetch(KATALOG.replace('liste.json', `ayrinti/${d.id}.json`));
+      if (a.ok) ayrintilar.set(d.id, await a.json());
+    } catch {}
+  }
+}));
+const ETIKET = {
+  tr: { kanal: 'Kanal', platform: 'Platform', gun: 'Yayın günü ve saati', durum: 'Durum', yayinda: 'Yayında', final: 'Final yaptı', tur: 'Tür', ilk: 'İlk yayın', bolum: 'Bölüm sayısı', yonetmen: 'Yönetmen', senarist: 'Senarist', oyuncular: 'Oyuncular', konu: 'Konusu', takip: "Seyir'de takip et" },
+  en: { kanal: 'Channel', platform: 'Streaming', gun: 'Airs', durum: 'Status', yayinda: 'On air', final: 'Ended', tur: 'Genre', ilk: 'First aired', bolum: 'Episodes', yonetmen: 'Director', senarist: 'Writer', oyuncular: 'Cast', konu: 'Plot', takip: 'Follow it on Seyir' },
+};
+const GOVDE = 'max-width:720px;margin:0 auto;padding:24px;color:#F5F0EE;font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;overflow:auto';
+function icerik(dil, d, a, baslik, ozet) {
+  const E = ETIKET[dil];
+  const saat = saatler.get(d.id);
+  const gun = d.yayinGunu ? (dil === 'en' ? GUN_EN[d.yayinGunu] || d.yayinGunu : d.yayinGunu) : '';
+  const satirlar = [
+    [E.kanal, (d.kanallar || []).join(', ')],
+    [E.platform, (d.platformlar || []).join(', ')],
+    [E.gun, d.durum === 'devam' && gun ? `${gun}${saat ? ` ${saat}${dil === 'en' ? ' (UTC+3)' : ''}` : ''}` : ''],
+    [E.durum, d.durum === 'devam' ? E.yayinda : E.final],
+    [E.tur, dil === 'tr' ? (d.turler || []).slice(0, 3).join(', ') : ''],
+    [E.ilk, (d.ilkYayin || '').slice(0, 4)],
+    [E.bolum, a?.bolumSayisi ? String(a.bolumSayisi) : ''],
+    [E.yonetmen, a?.yonetmen || ''],
+    [E.senarist, a?.senarist || ''],
+  ].filter(([, v]) => v);
+  const kadro = (a?.kadro || []).slice(0, 15);
+  return `<div id="root"><main style="${GOVDE}"><h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${kacir(o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p></main></div>`;
+}
 
 function meta(html, ad, deger, ozellik = false) {
   const anahtar = ozellik ? 'property' : 'name';
@@ -53,8 +93,8 @@ for (const d of diziler) {
   const enAdres = `${KOK}/en/dizi/${d.id}/`;
   const diller = `    <link rel="alternate" hreflang="tr" href="${adres}" />\n    <link rel="alternate" hreflang="en" href="${enAdres}" />\n    <link rel="alternate" hreflang="x-default" href="${adres}" />\n`;
   h = h.replace('</head>', `    <link rel="canonical" href="${adres}" />\n${diller}  </head>`);
-  // JavaScript'siz okuyucular (arama motorları) için kısa içerik
-  h = h.replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript><h1>${kacir(d.ad)}</h1><p>${kacir(aciklama)}</p></noscript>`);
+  const a = ayrintilar.get(d.id);
+  h = h.replace('<div id="root"></div>', icerik('tr', d, a, d.ad, a?.ozet));
   mkdirSync(`${SITE}/dizi/${d.id}`, { recursive: true });
   writeFileSync(`${SITE}/dizi/${d.id}/index.html`, h);
   n++;
@@ -75,7 +115,7 @@ for (const d of diziler) {
   if (d.afis) e = meta(e, 'og:image', `${taban}w780${d.afis}`, true);
   e = meta(e, 'twitter:card', d.afis ? 'summary_large_image' : 'summary');
   e = e.replace('</head>', `    <link rel="canonical" href="${enAdres}" />\n${diller}  </head>`);
-  e = e.replace(/<noscript>[\s\S]*?<\/noscript>/, `<noscript><h1>${kacir(adTam)}</h1><p>${kacir(aciklamaEn)}</p></noscript>`);
+  e = e.replace('<div id="root"></div>', icerik('en', d, a, adTam, ozetEn));
   mkdirSync(`${SITE}/en/dizi/${d.id}`, { recursive: true });
   writeFileSync(`${SITE}/en/dizi/${d.id}/index.html`, e);
 }
