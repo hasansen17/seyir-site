@@ -50,25 +50,6 @@ await Promise.all(Array.from({ length: 24 }, async () => {
     } catch {}
   }
 }));
-const DEPO = new URL(KATALOG).origin;
-const haberler = [];
-for (let bas = 0; ; bas += 1000) {
-  try {
-    const h = await fetch(`${DEPO}/rest/v1/seyir_haber?select=id,baslik,metin,baslik_en,metin_en,diziler,oyuncular,kaynaklar,olay_tarihi,olusturma,gorsel,gorsel_tur&durum=eq.yayinda&order=id.desc&limit=1000&offset=${bas}`, { headers: { apikey: anahtar } });
-    const parca = h.ok ? await h.json() : [];
-    haberler.push(...parca);
-    if (parca.length < 1000) break;
-  } catch {
-    break;
-  }
-}
-const haberGorsel = (h) => (h.gorsel ? `${taban}${h.gorsel_tur === 'profil' ? 'h632' : 'w780'}${h.gorsel}` : null);
-const diziHaberleri = new Map();
-const oyuncuHaberleri = new Map();
-for (const h of haberler) {
-  for (const id of h.diziler || []) diziHaberleri.set(id, [...(diziHaberleri.get(id) || []), h]);
-  for (const id of h.oyuncular || []) oyuncuHaberleri.set(id, [...(oyuncuHaberleri.get(id) || []), h]);
-}
 const diziBul = new Map(diziler.map((d) => [d.id, d]));
 const oyuncular = new Map();
 for (const d of diziler) {
@@ -81,7 +62,7 @@ for (const d of diziler) {
     oyuncular.set(o.id, k);
   }
 }
-const sayfaliOyuncu = new Map([...oyuncular].filter(([, o]) => o.roller.length >= 2 || o.onde || oyuncuHaberleri.has(o.id)));
+const sayfaliOyuncu = new Map([...oyuncular].filter(([, o]) => o.roller.length >= 2 || o.onde));
 const oyuncuKuyruk = [...sayfaliOyuncu.values()];
 await Promise.all(Array.from({ length: 24 }, async () => {
   for (let o = oyuncuKuyruk.shift(); o; o = oyuncuKuyruk.shift()) {
@@ -92,8 +73,8 @@ await Promise.all(Array.from({ length: 24 }, async () => {
   }
 }));
 const ETIKET = {
-  tr: { haberler: 'Haberler', diziler: 'Oynadığı diziler', dogum: 'Doğum', olum: 'Ölüm', yas: '{0} yaşında', kaynaklar: 'Kaynaklar', ilgili: 'İlgili', kanal: 'Kanal', platform: 'Platform', gun: 'Yayın günü ve saati', durum: 'Durum', yayinda: 'Yayında', final: 'Final yaptı', tur: 'Tür', ilk: 'İlk yayın', bolum: 'Bölüm sayısı', yonetmen: 'Yönetmen', senarist: 'Senarist', oyuncular: 'Oyuncular', konu: 'Konusu', takip: "Seyir'de takip et" },
-  en: { haberler: 'News', diziler: 'TV shows', dogum: 'Born', olum: 'Died', yas: 'age {0}', kaynaklar: 'Sources', ilgili: 'Related', kanal: 'Channel', platform: 'Streaming', gun: 'Airs', durum: 'Status', yayinda: 'On air', final: 'Ended', tur: 'Genre', ilk: 'First aired', bolum: 'Episodes', yonetmen: 'Director', senarist: 'Writer', oyuncular: 'Cast', konu: 'Plot', takip: 'Follow it on Seyir' },
+  tr: { diziler: 'Oynadığı diziler', dogum: 'Doğum', olum: 'Ölüm', yas: '{0} yaşında', kaynaklar: 'Kaynaklar', ilgili: 'İlgili', kanal: 'Kanal', platform: 'Platform', gun: 'Yayın günü ve saati', durum: 'Durum', yayinda: 'Yayında', final: 'Final yaptı', tur: 'Tür', ilk: 'İlk yayın', bolum: 'Bölüm sayısı', yonetmen: 'Yönetmen', senarist: 'Senarist', oyuncular: 'Oyuncular', konu: 'Konusu', takip: "Seyir'de takip et" },
+  en: { diziler: 'TV shows', dogum: 'Born', olum: 'Died', yas: 'age {0}', kaynaklar: 'Sources', ilgili: 'Related', kanal: 'Channel', platform: 'Streaming', gun: 'Airs', durum: 'Status', yayinda: 'On air', final: 'Ended', tur: 'Genre', ilk: 'First aired', bolum: 'Episodes', yonetmen: 'Director', senarist: 'Writer', oyuncular: 'Cast', konu: 'Plot', takip: 'Follow it on Seyir' },
 };
 const GIZLE = '    <style>.seyir-on{visibility:hidden}</style><noscript><style>.seyir-on{visibility:visible}</style></noscript>\n';
 const GOVDE = 'max-width:720px;margin:0 auto;padding:24px;color:#F5F0EE;font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;overflow:auto';
@@ -142,11 +123,6 @@ function yapisal(dil, d, a, adres, ad, ozet) {
 const onEk = (dil) => (dil === 'en' ? '/en' : '');
 const LINK = 'color:#F5F0EE';
 const diziAdi = (dil, d) => (dil === 'en' ? en[d.id]?.[0] || d.ad : d.ad);
-const haberBasligi = (dil, h) => (dil === 'en' ? h.baslik_en : h.baslik);
-const haberListesi = (dil, liste) => {
-  const l = (liste || []).filter((h) => haberBasligi(dil, h)).slice(0, 5);
-  return l.length ? `<h2>${ETIKET[dil].haberler}</h2><ul>${l.map((h) => `<li><a href="${onEk(dil)}/haber/${h.id}/" style="${LINK}">${kacir(haberBasligi(dil, h))}</a></li>`).join('')}</ul>` : '';
-};
 const oyuncuAdi = (dil, id, ad) => (sayfaliOyuncu.has(id) ? `<a href="${onEk(dil)}/oyuncu/${id}/" style="${LINK}">${kacir(ad)}</a>` : kacir(ad));
 function icerik(dil, d, a, baslik, ozet) {
   const E = ETIKET[dil];
@@ -164,7 +140,7 @@ function icerik(dil, d, a, baslik, ozet) {
     [E.senarist, a?.senarist || ''],
   ].filter(([, v]) => v);
   const kadro = (a?.kadro || []).slice(0, 15);
-  return `<h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${oyuncuAdi(dil, o.id, o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}${haberListesi(dil, diziHaberleri.get(d.id))}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p>`;
+  return `<h1>${kacir(baslik)}</h1>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}<dl>${satirlar.map(([k, v]) => `<dt>${k}</dt><dd>${kacir(v)}</dd>`).join('')}</dl>${kadro.length ? `<h2>${E.oyuncular}</h2><ul>${kadro.map((o) => `<li>${oyuncuAdi(dil, o.id, o.ad)}${o.rol ? ` — ${kacir(o.rol)}` : ''}</li>`).join('')}</ul>` : ''}<p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${E.takip}</a></p>`;
 }
 
 function meta(html, ad, deger, ozellik = false) {
@@ -254,7 +230,7 @@ for (const o of sayfaliOyuncu.values()) {
       ...(bio ? { description: bio.slice(0, 500) } : {}),
       sameAs: [`https://www.themoviedb.org/person/${o.id}`],
     };
-    const govde = `<h1>${kacir(o.ad)}</h1><dl>${dogum ? `<dt>${E.dogum}</dt><dd>${kacir(dogum)}</dd>` : ''}${olum ? `<dt>${E.olum}</dt><dd>${kacir(olum)}</dd>` : ''}</dl>${bio ? bio.split(/\n+/).map((p) => `<p>${kacir(p)}</p>`).join('') : ''}<h2>${E.diziler}</h2><ul>${roller.map((r) => `<li><a href="${onEk(dil)}/dizi/${r.d.id}/" style="${LINK}">${kacir(diziAdi(dil, r.d))}</a>${r.d.ilkYayin ? ` (${String(r.d.ilkYayin).slice(0, 4)})` : ''}${r.rol ? ` — ${kacir(r.rol)}` : ''}</li>`).join('')}</ul>${haberListesi(dil, oyuncuHaberleri.get(o.id))}`;
+    const govde = `<h1>${kacir(o.ad)}</h1><dl>${dogum ? `<dt>${E.dogum}</dt><dd>${kacir(dogum)}</dd>` : ''}${olum ? `<dt>${E.olum}</dt><dd>${kacir(olum)}</dd>` : ''}</dl>${bio ? bio.split(/\n+/).map((p) => `<p>${kacir(p)}</p>`).join('') : ''}<h2>${E.diziler}</h2><ul>${roller.map((r) => `<li><a href="${onEk(dil)}/dizi/${r.d.id}/" style="${LINK}">${kacir(diziAdi(dil, r.d))}</a>${r.d.ilkYayin ? ` (${String(r.d.ilkYayin).slice(0, 4)})` : ''}${r.rol ? ` — ${kacir(r.rol)}` : ''}</li>`).join('')}</ul>`;
     yaz(`${onEk(dil)}/oyuncu/${o.id}/`, sayfa(dil === 'en' ? enSablon : sablon, { baslik, aciklama: aciklama || baslik, ogBaslik: `${o.ad} · Seyir`, ogTur: 'profile', adres, trAdres, enAdres, gorsel: foto, en: dil === 'en', ekKafa: json(kisi), govde }));
   }
   oyuncuSayisi++;
@@ -286,44 +262,6 @@ for (const y of yakinda) {
     const veri = { '@context': 'https://schema.org', '@type': 'TVSeries', name: y.ad, url: adres, inLanguage: 'tr', countryOfOrigin: { '@type': 'Country', name: 'TR' }, startDate: y.ilk, ...(gorsel ? { image: gorsel } : {}), ...(ozet ? { description: ozet } : {}) };
     const govde = `<h1>${kacir(y.ad)}</h1><dl><dt>${E.bas}</dt><dd>${kacir(`${tarih}${y.saat ? ` ${y.saat}` : ''}`)}</dd>${yer ? `<dt>${E.yer}</dt><dd>${kacir(yer)}</dd>` : ''}<dt>${E.tur}</dt><dd>${sezon ? E.sez : E.yeni}</dd></dl>${ozet ? `<h2>${E.konu}</h2><p>${kacir(ozet)}</p>` : ''}`;
     yaz(`${onEk(dil)}/dizi/${y.id}/`, sayfa(en_ ? enSablon : sablon, { baslik, aciklama: aciklama.slice(0, 300), ogBaslik: `${y.ad} · Seyir`, ogTur: 'video.tv_show', adres, trAdres, enAdres, gorsel, en: en_, ekKafa: json(veri), govde }));
-  }
-}
-
-const yayinci = { '@type': 'Organization', name: 'Seyir', url: `${KOK}/`, logo: { '@type': 'ImageObject', url: `${KOK}/apple-touch-icon.png` } };
-let haberEn = 0;
-for (const h of haberler) {
-  const trAdres = `${KOK}/haber/${h.id}/`;
-  const enVar = Boolean(h.baslik_en && h.metin_en);
-  const enAdres = enVar ? `${KOK}/en/haber/${h.id}/` : null;
-  for (const dil of enVar ? ['tr', 'en'] : ['tr']) {
-    const E = ETIKET[dil];
-    const adres = dil === 'en' ? enAdres : trAdres;
-    const baslik = dil === 'en' ? h.baslik_en : h.baslik;
-    const metin = String((dil === 'en' ? h.metin_en : h.metin) || '');
-    const gorsel = haberGorsel(h);
-    const ilgiliDiziler = (h.diziler || []).map((id) => diziBul.get(id)).filter(Boolean);
-    const ilgiliOyuncular = (h.oyuncular || []).map((id) => oyuncular.get(id)).filter(Boolean);
-    const makale = {
-      '@context': 'https://schema.org',
-      '@type': 'NewsArticle',
-      headline: baslik.slice(0, 110),
-      description: metin.slice(0, 300),
-      inLanguage: dil,
-      url: adres,
-      mainEntityOfPage: adres,
-      datePublished: h.olusturma,
-      dateModified: h.olay_tarihi || h.olusturma,
-      ...(gorsel ? { image: [gorsel] } : {}),
-      author: yayinci,
-      publisher: yayinci,
-      ...(ilgiliDiziler.length ? { about: ilgiliDiziler.map((d) => ({ '@type': 'TVSeries', name: diziAdi(dil, d), url: `${KOK}${onEk(dil)}/dizi/${d.id}/` })) } : {}),
-      ...(ilgiliOyuncular.length ? { mentions: ilgiliOyuncular.map((o) => ({ '@type': 'Person', name: o.ad, ...(sayfaliOyuncu.has(o.id) ? { url: `${KOK}${onEk(dil)}/oyuncu/${o.id}/` } : {}) })) } : {}),
-    };
-    const ilgili = [...ilgiliDiziler.map((d) => `<a href="${onEk(dil)}/dizi/${d.id}/" style="${LINK}">${kacir(diziAdi(dil, d))}</a>`), ...ilgiliOyuncular.map((o) => oyuncuAdi(dil, o.id, o.ad))];
-    const kaynaklar = (h.kaynaklar || []).filter((k) => k?.site);
-    const govde = `<article><h1>${kacir(baslik)}</h1><p><time datetime="${h.olay_tarihi || h.olusturma}">${gunYaz(dil, (h.olay_tarihi || h.olusturma).slice(0, 10))}</time></p>${metin.split(/\n+/).filter(Boolean).map((p) => `<p>${kacir(p)}</p>`).join('')}${ilgili.length ? `<p>${E.ilgili}: ${ilgili.join(', ')}</p>` : ''}${kaynaklar.length ? `<p>${E.kaynaklar}: ${kaynaklar.map((k) => (k.link ? `<a href="${kacir(k.link)}" rel="nofollow noopener" style="${LINK}">${kacir(k.site)}</a>` : kacir(k.site))).join(', ')}</p>` : ''}</article>`;
-    yaz(`${onEk(dil)}/haber/${h.id}/`, sayfa(dil === 'en' ? enSablon : sablon, { baslik: `${baslik} · Seyir`, aciklama: metin.replace(/\s+/g, ' ').slice(0, 155), ogBaslik: baslik, ogTur: 'article', adres, trAdres: enVar ? trAdres : null, enAdres, gorsel, en: dil === 'en', ekKafa: json(makale), govde }));
-    if (dil === 'en') haberEn++;
   }
 }
 
@@ -371,58 +309,45 @@ const diziSatiri = (dil, d) => {
 const siraliAd = (dil) => (p, q) => diziAdi(dil, p).localeCompare(diziAdi(dil, q), dil);
 const yayindakiler = diziler.filter((d) => d.durum === 'devam');
 const bitenler = diziler.filter((d) => d.durum !== 'devam');
-const haberSatiri = (dil, h) => `<li><a href="${onEk(dil)}/haber/${h.id}/" style="${LINK}">${kacir(haberBasligi(dil, h))}</a> · ${gunYaz(dil, String(h.olay_tarihi || h.olusturma).slice(0, 10))}</li>`;
-const sonHaberler = (dil, adet) => haberler.filter((h) => haberBasligi(dil, h) && (dil === 'tr' || h.metin_en)).slice(0, adet);
 const yakindaSatiri = (dil, y) => `<li><a href="${onEk(dil)}/dizi/${y.id}/" style="${LINK}">${kacir(y.ad)}</a> · ${gunYaz(dil, y.ilk)}${y.kanal || y.platform ? ` · ${kacir(y.kanal || y.platform)}` : ''}</li>`;
 const MERKEZ = {
   tr: {
-    ana: { baslik: 'Seyir — Türk dizileri: yayın takvimi, fragmanlar, puanlar', aciklama: 'Türk dizilerini takip et: bu akşam hangi dizi var, yeni fragmanlar, dizi haberleri, bölüm puanları ve quizler. Telefonda ve bilgisayarda aynı hesapla.', h1: 'Seyir — Türk dizileri', giris: 'Bu akşam hangi dizi var, yeni bölüm ne zaman, oyuncular kim: Türk dizilerini Seyir’de takip et.', aksam: 'Bu akşam', yayinda: 'Yayındaki diziler', yakinda: 'Yakında başlayacak diziler', haber: 'Son dizi haberleri', tum: 'Türk dizileri listesi', takvim: 'Yayın takvimi', gundem: 'Dizi haberleri' },
+    ana: { baslik: 'Seyir — Türk dizileri: yayın takvimi, fragmanlar, puanlar', aciklama: 'Türk dizilerini takip et: bu akşam hangi dizi var, yeni fragmanlar, bölüm puanları ve quizler. Telefonda ve bilgisayarda aynı hesapla.', h1: 'Seyir — Türk dizileri', giris: 'Bu akşam hangi dizi var, yeni bölüm ne zaman, oyuncular kim: Türk dizilerini Seyir’de takip et.', aksam: 'Bu akşam', yayinda: 'Yayındaki diziler', yakinda: 'Yakında başlayacak diziler', tum: 'Türk dizileri listesi', takvim: 'Yayın takvimi' },
     diziler: { baslik: `Türk dizileri listesi ${yil}: yayındaki ve biten tüm diziler · Seyir`, aciklama: `${diziler.length} Türk dizisi: yayındaki ${yayindakiler.length} dizi ve biten diziler, kanal ve yıl bilgisiyle. Her dizinin oyuncuları, konusu ve yayın günü Seyir'de.`, h1: `Türk dizileri listesi ${yil}`, biten: 'Biten diziler' },
-    gundem: { baslik: 'Dizi haberleri: son dakika Türk dizisi haberleri · Seyir', aciklama: 'Türk dizilerinden son dakika haberleri: yeni diziler, final kararları, oyuncu değişiklikleri ve reyting sonuçları.', h1: 'Dizi haberleri' },
   },
   en: {
-    ana: { baslik: 'Seyir — Turkish series: schedule, cast and news', aciklama: 'Follow Turkish dramas: what is on tonight, new trailers, news, episode ratings and quizzes. Same account on phone and computer.', h1: 'Seyir — Turkish series', giris: 'What is on tonight, when the next episode airs, who is in the cast: follow Turkish dramas on Seyir.', aksam: 'Tonight', yayinda: 'Turkish series on air', yakinda: 'Coming soon', haber: 'Latest news', tum: 'Turkish series list', takvim: 'TV schedule', gundem: 'Turkish series news' },
+    ana: { baslik: 'Seyir — Turkish series: schedule, cast and trailers', aciklama: 'Follow Turkish dramas: what is on tonight, new trailers, episode ratings and quizzes. Same account on phone and computer.', h1: 'Seyir — Turkish series', giris: 'What is on tonight, when the next episode airs, who is in the cast: follow Turkish dramas on Seyir.', aksam: 'Tonight', yayinda: 'Turkish series on air', yakinda: 'Coming soon', tum: 'Turkish series list', takvim: 'TV schedule' },
     diziler: { baslik: `Turkish series list ${yil}: all Turkish dramas on air and ended · Seyir`, aciklama: `${diziler.length} Turkish series: ${yayindakiler.length} on air now and ended dramas, with channel and year. Cast, plot and air day for each on Seyir.`, h1: `Turkish series list ${yil}`, biten: 'Ended series' },
-    gundem: { baslik: 'Turkish series news · Seyir', aciklama: 'Latest Turkish drama news: new series, finales, cast changes and ratings.', h1: 'Turkish series news' },
   },
 };
 for (const dil of ['tr', 'en']) {
   const M = MERKEZ[dil];
   const adresi = (yol) => `${KOK}${onEk(dil)}${yol}`;
   const ikili = (yol) => ({ adres: adresi(yol), trAdres: `${KOK}${yol}`, enAdres: `${KOK}/en${yol}`, en: dil === 'en', ogTur: 'website' });
-  const menu = `<p><a href="${onEk(dil)}/diziler/" style="${LINK}">${M.ana.tum}</a> · <a href="${onEk(dil)}/takvim/" style="${LINK}">${M.ana.takvim}</a> · <a href="${onEk(dil)}/gundem/" style="${LINK}">${M.ana.gundem}</a></p>`;
+  const menu = `<p><a href="${onEk(dil)}/diziler/" style="${LINK}">${M.ana.tum}</a> · <a href="${onEk(dil)}/takvim/" style="${LINK}">${M.ana.takvim}</a></p>`;
   const yakindaListe = yakinda.length ? `<h2>${M.ana.yakinda}</h2><ul>${[...yakinda].sort((p, q) => p.ilk.localeCompare(q.ilk)).map((y) => yakindaSatiri(dil, y)).join('')}</ul>` : '';
   yaz(`${onEk(dil)}/`, sayfa(kume(dil), {
     ...ikili('/'), baslik: M.ana.baslik, aciklama: M.ana.aciklama, ogBaslik: M.ana.baslik,
-    govde: `<h1>${M.ana.h1}</h1><p>${M.ana.giris}</p>${menu}<h2>${M.ana.aksam}</h2>${gunListesi(dil, bu)}${yakindaListe}<h2>${M.ana.yayinda}</h2><ul>${[...yayindakiler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul><h2>${M.ana.haber}</h2><ul>${sonHaberler(dil, 10).map((h) => haberSatiri(dil, h)).join('')}</ul><p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${ETIKET[dil].takip}</a></p>`,
+    govde: `<h1>${M.ana.h1}</h1><p>${M.ana.giris}</p>${menu}<h2>${M.ana.aksam}</h2>${gunListesi(dil, bu)}${yakindaListe}<h2>${M.ana.yayinda}</h2><ul>${[...yayindakiler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul><p><a href="https://apps.apple.com/app/id6826818432" style="color:#C8424C">${ETIKET[dil].takip}</a></p>`,
   }));
   yaz(`${onEk(dil)}/diziler/`, sayfa(kume(dil), {
     ...ikili('/diziler/'), baslik: M.diziler.baslik, aciklama: M.diziler.aciklama, ogBaslik: M.diziler.baslik,
     govde: `<h1>${M.diziler.h1}</h1>${menu}<h2>${M.ana.yayinda}</h2><ul>${[...yayindakiler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul>${yakindaListe}<h2>${M.diziler.biten}</h2><ul>${[...bitenler].sort(siraliAd(dil)).map((d) => diziSatiri(dil, d)).join('')}</ul>`,
   }));
-  yaz(`${onEk(dil)}/gundem/`, sayfa(kume(dil), {
-    ...ikili('/gundem/'), baslik: M.gundem.baslik, aciklama: M.gundem.aciklama, ogBaslik: M.gundem.baslik,
-    govde: `<h1>${M.gundem.h1}</h1>${menu}<ul>${sonHaberler(dil, 150).map((h) => haberSatiri(dil, h)).join('')}</ul>`,
-  }));
 }
 
-const sabit = ['/', '/diziler/', '/takvim/', '/gundem/', '/quiz/', '/hakkinda/', '/gizlilik', '/kosullar'];
+const sabit = ['/', '/diziler/', '/takvim/', '/quiz/', '/hakkinda/', '/gizlilik', '/kosullar'];
 const satir = (y, oncelik) => `  <url><loc>${KOK}${y}</loc><priority>${oncelik}</priority></url>`;
 writeFileSync(
   `${SITE}/sitemap.xml`,
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
     ...sabit.map((y) => satir(y, y === '/' ? '1.0' : '0.6')),
     ...diziler.map((d) => satir(`/dizi/${d.id}/`, d.durum === 'devam' ? '0.8' : '0.5')),
-    ...['/en/', '/en/diziler/', '/en/takvim/', '/en/gundem/', '/en/quiz/', '/en/hakkinda/', '/en/gizlilik', '/en/kosullar'].map((y) => satir(y, y === '/en/' ? '0.9' : '0.5')),
+    ...['/en/', '/en/diziler/', '/en/takvim/', '/en/quiz/', '/en/hakkinda/', '/en/gizlilik', '/en/kosullar'].map((y) => satir(y, y === '/en/' ? '0.9' : '0.5')),
     ...diziler.map((d) => satir(`/en/dizi/${d.id}/`, d.durum === 'devam' ? '0.7' : '0.4')),
     ...yakinda.flatMap((y) => [satir(`/dizi/${y.id}/`, '0.7'), satir(`/en/dizi/${y.id}/`, '0.5')]),
     ...[...sayfaliOyuncu.keys()].flatMap((id) => [satir(`/oyuncu/${id}/`, '0.6'), satir(`/en/oyuncu/${id}/`, '0.5')]),
-    ...haberler.flatMap((h) => {
-      const t = String(h.olay_tarihi || h.olusturma).slice(0, 10);
-      const s = (y, o) => `  <url><loc>${KOK}${y}</loc><lastmod>${t}</lastmod><priority>${o}</priority></url>`;
-      return [s(`/haber/${h.id}/`, '0.6'), ...(h.baslik_en && h.metin_en ? [s(`/en/haber/${h.id}/`, '0.5')] : [])];
-    }),
   ].join('\n')}\n</urlset>\n`,
 );
 writeFileSync(`${SITE}/robots.txt`, `User-agent: *\nAllow: /\nSitemap: ${KOK}/sitemap.xml\n`);
-console.log(`Dizi sayfaları: ${n} × 2; oyuncu sayfaları: ${oyuncuSayisi} × 2 (kadroda ${oyuncular.size} oyuncu); haber sayfaları: ${haberler.length} Türkçe + ${haberEn} İngilizce; yakında: ${yakinda.length} × 2`);
+console.log(`Dizi sayfaları: ${n} × 2; oyuncu sayfaları: ${oyuncuSayisi} × 2 (kadroda ${oyuncular.size} oyuncu); yakında: ${yakinda.length} × 2`);
