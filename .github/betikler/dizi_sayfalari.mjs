@@ -159,11 +159,11 @@ for (const d of diziler) {
   const saat = saatler.get(d.id);
   const yayinda = d.durum === 'devam' && d.yayinGunu;
   const oyuncular = (a?.kadro || []).slice(0, 3).map((o) => o.ad).join(', ');
-  const baslik = `${d.ad} ${yayinda ? 'oyuncuları, konusu ve fragmanı' : 'oyuncuları ve konusu'} · ${yayinda ? [nerede, d.yayinGunu].filter(Boolean).join(', ') : [nerede, yillar].filter(Boolean).join(', ')} · Seyir`.replace(' ·  · ', ' · ');
+  const baslik = `${d.ad} oyuncuları ve konusu · ${yayinda ? [nerede, d.yayinGunu].filter(Boolean).join(', ') : [nerede, yillar].filter(Boolean).join(', ')} · Seyir`.replace(' ·  · ', ' · ');
   const aciklama = [
     yayinda ? `${d.ad} hangi gün, hangi kanalda: ${d.yayinGunu}${saat ? ` ${saat}` : ''}${nerede ? `, ${nerede}` : ''}.` : `${d.ad}${nerede ? ` (${nerede}${yillar ? `, ${yillar}` : ''})` : ''}.`,
     oyuncular ? `Oyuncuları: ${oyuncular}.` : '',
-    yayinda ? 'Konusu, bölümleri ve yeni bölüm fragmanı Seyir\'de.' : 'Konusu ve bölümleri Seyir\'de.',
+    'Konusu ve bölümleri Seyir\'de.',
   ].filter(Boolean).join(' ');
   const adres = `${KOK}/dizi/${d.id}/`;
   const enAdres = `${KOK}/en/dizi/${d.id}/`;
@@ -173,11 +173,11 @@ for (const d of diziler) {
   const [adEn, ozetEn] = en[d.id] || [];
   const ad = adEn || d.ad;
   const adTam = adEn && adEn !== d.ad ? `${adEn} (${d.ad})` : d.ad;
-  const baslikEn = `${adTam} Turkish drama: ${yayinda ? 'cast, plot and trailer' : 'cast and plot'} · Seyir`;
+  const baslikEn = `${adTam} Turkish drama: cast and plot · Seyir`;
   const aciklamaEn = [
     yayinda ? `${ad} airs ${GUN_EN[d.yayinGunu] || d.yayinGunu}s${saat ? ` at ${saat} (UTC+3)` : ''}${nerede ? ` on ${nerede}` : ''}.` : `${ad}${nerede ? ` (${nerede}${yillar ? `, ${yillar}` : ''})` : ''}.`,
     oyuncular ? `Cast: ${oyuncular}.` : '',
-    yayinda ? 'Plot, episodes and trailers on Seyir.' : 'Plot and episodes on Seyir.',
+    'Plot and episodes on Seyir.',
   ].filter(Boolean).join(' ');
   yaz(`/en/dizi/${d.id}/`, sayfa(enSablon, { baslik: baslikEn, aciklama: aciklamaEn, ogBaslik: `${ad} · Seyir`, ogTur: 'video.tv_show', adres: enAdres, trAdres: adres, enAdres, gorsel, en: true, ekKafa: yapisal('en', d, a, enAdres, ad, ozetEn), govde: icerik('en', d, a, adTam, ozetEn) }));
 }
@@ -312,11 +312,11 @@ const bitenler = diziler.filter((d) => d.durum !== 'devam');
 const yakindaSatiri = (dil, y) => `<li><a href="${onEk(dil)}/dizi/${y.id}/" style="${LINK}">${kacir(y.ad)}</a> · ${gunYaz(dil, y.ilk)}${y.kanal || y.platform ? ` · ${kacir(y.kanal || y.platform)}` : ''}</li>`;
 const MERKEZ = {
   tr: {
-    ana: { baslik: 'Seyir — Türk dizileri: yayın takvimi, fragmanlar, puanlar', aciklama: 'Türk dizilerini takip et: bu akşam hangi dizi var, yeni fragmanlar, bölüm puanları ve quizler. Telefonda ve bilgisayarda aynı hesapla.', h1: 'Seyir — Türk dizileri', giris: 'Bu akşam hangi dizi var, yeni bölüm ne zaman, oyuncular kim: Türk dizilerini Seyir’de takip et.', aksam: 'Bu akşam', yayinda: 'Yayındaki diziler', yakinda: 'Yakında başlayacak diziler', tum: 'Türk dizileri listesi', takvim: 'Yayın takvimi' },
+    ana: { baslik: 'Seyir — Türk dizileri: yayın takvimi, puanlar, quizler', aciklama: 'Türk dizilerini takip et: bu akşam hangi dizi var, bölüm puanları ve quizler. Telefonda ve bilgisayarda aynı hesapla.', h1: 'Seyir — Türk dizileri', giris: 'Bu akşam hangi dizi var, yeni bölüm ne zaman, oyuncular kim: Türk dizilerini Seyir’de takip et.', aksam: 'Bu akşam', yayinda: 'Yayındaki diziler', yakinda: 'Yakında başlayacak diziler', tum: 'Türk dizileri listesi', takvim: 'Yayın takvimi' },
     diziler: { baslik: `Türk dizileri listesi ${yil}: yayındaki ve biten tüm diziler · Seyir`, aciklama: `${diziler.length} Türk dizisi: yayındaki ${yayindakiler.length} dizi ve biten diziler, kanal ve yıl bilgisiyle. Her dizinin oyuncuları, konusu ve yayın günü Seyir'de.`, h1: `Türk dizileri listesi ${yil}`, biten: 'Biten diziler' },
   },
   en: {
-    ana: { baslik: 'Seyir — Turkish series: schedule, cast and trailers', aciklama: 'Follow Turkish dramas: what is on tonight, new trailers, episode ratings and quizzes. Same account on phone and computer.', h1: 'Seyir — Turkish series', giris: 'What is on tonight, when the next episode airs, who is in the cast: follow Turkish dramas on Seyir.', aksam: 'Tonight', yayinda: 'Turkish series on air', yakinda: 'Coming soon', tum: 'Turkish series list', takvim: 'TV schedule' },
+    ana: { baslik: 'Seyir — Turkish series: schedule, cast and ratings', aciklama: 'Follow Turkish dramas: what is on tonight, episode ratings and quizzes. Same account on phone and computer.', h1: 'Seyir — Turkish series', giris: 'What is on tonight, when the next episode airs, who is in the cast: follow Turkish dramas on Seyir.', aksam: 'Tonight', yayinda: 'Turkish series on air', yakinda: 'Coming soon', tum: 'Turkish series list', takvim: 'TV schedule' },
     diziler: { baslik: `Turkish series list ${yil}: all Turkish dramas on air and ended · Seyir`, aciklama: `${diziler.length} Turkish series: ${yayindakiler.length} on air now and ended dramas, with channel and year. Cast, plot and air day for each on Seyir.`, h1: `Turkish series list ${yil}`, biten: 'Ended series' },
   },
 };
